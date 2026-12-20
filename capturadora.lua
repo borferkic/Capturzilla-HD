@@ -30,7 +30,8 @@ local T = {
     rec_failed = "No se pudo grabar. Revisa la fuente e inténtalo otra vez.", stop_first = "Detén la grabación primero",
     rec_starting = "Iniciando grabación…",
     paused = "PAUSADO", no_pause_rec = "No se puede congelar la imagen mientras grabas",
-    quit_q = "¿Salir de Capturzilla HD?", quit_rec = "La grabación en curso se guardará.", quit_yes = "Salir", cancel = "Cancelar" },
+    quit_q = "¿Salir de Capturzilla HD?", quit_rec = "La grabación en curso se guardará.", quit_yes = "Salir", cancel = "Cancelar",
+    default_set = "Predeterminada: %s", default_none = "Sin fuente predeterminada" },
   en = { source = "Source", loading = "Loading video…", searching = "Looking for sources…",
     no_devices = "No capture card or camera found",
     no_signal = "No signal on %s. Check the HDMI cable or pick another source from the gear menu.",
@@ -43,7 +44,8 @@ local T = {
     rec_failed = "Could not record. Check the source and try again.", stop_first = "Stop the recording first",
     rec_starting = "Starting recording…",
     paused = "PAUSED", no_pause_rec = "The picture cannot be frozen while recording",
-    quit_q = "Quit Capturzilla HD?", quit_rec = "The current recording will be saved.", quit_yes = "Quit", cancel = "Cancel" },
+    quit_q = "Quit Capturzilla HD?", quit_rec = "The current recording will be saved.", quit_yes = "Quit", cancel = "Cancel",
+    default_set = "Default: %s", default_none = "No default source" },
   ru = { source = "Источник", loading = "Загрузка изображения…", searching = "Поиск источников…",
     no_devices = "Не найдено ни карты захвата, ни камеры",
     no_signal = "Нет сигнала на %s. Проверьте HDMI или выберите другой источник в меню шестерёнки.",
@@ -56,7 +58,8 @@ local T = {
     rec_failed = "Не удалось записать. Проверьте источник и попробуйте снова.", stop_first = "Сначала остановите запись",
     rec_starting = "Начинаем запись…",
     paused = "ПАУЗА", no_pause_rec = "Нельзя заморозить изображение во время записи",
-    quit_q = "Выйти из Capturzilla HD?", quit_rec = "Текущая запись будет сохранена.", quit_yes = "Выйти", cancel = "Отмена" },
+    quit_q = "Выйти из Capturzilla HD?", quit_rec = "Текущая запись будет сохранена.", quit_yes = "Выйти", cancel = "Отмена",
+    default_set = "По умолчанию: %s", default_none = "Источник по умолчанию не выбран" },
   uk = { source = "Джерело", loading = "Завантаження зображення…", searching = "Пошук джерел…",
     no_devices = "Не знайдено ні карти захоплення, ні камери",
     no_signal = "Немає сигналу на %s. Перевірте HDMI або виберіть інше джерело в меню шестерні.",
@@ -69,7 +72,8 @@ local T = {
     rec_failed = "Не вдалося записати. Перевірте джерело та спробуйте ще раз.", stop_first = "Спочатку зупиніть запис",
     rec_starting = "Починаємо запис…",
     paused = "ПАУЗА", no_pause_rec = "Не можна заморозити зображення під час запису",
-    quit_q = "Вийти з Capturzilla HD?", quit_rec = "Поточний запис буде збережено.", quit_yes = "Вийти", cancel = "Скасувати" },
+    quit_q = "Вийти з Capturzilla HD?", quit_rec = "Поточний запис буде збережено.", quit_yes = "Вийти", cancel = "Скасувати",
+    default_set = "За замовчуванням: %s", default_none = "Джерело за замовчуванням не вибрано" },
 }
 local LANG_FILE = mp.command_native({ "expand-path", "~/.config/capturadora/idioma" })
 local lang = "es"
@@ -83,6 +87,25 @@ local function L(key) return T[lang][key] or T.es[key] end
 local function set_lang(l)
   lang = l
   local f = io.open(LANG_FILE, "w"); if f then f:write(l, "\n"); f:close() end
+end
+
+-- Fuente predeterminada (la estrella del menú): es la que se abre al iniciar, si está conectada.
+local DEFAULT_FILE = mp.command_native({ "expand-path", "~/.config/capturadora/fuente" })
+local default_src
+do
+  local f = io.open(DEFAULT_FILE, "r")
+  default_src = f and f:read("*l"); if f then f:close() end
+end
+local function toggle_default(name)
+  if default_src == name then
+    default_src = nil
+    os.remove(DEFAULT_FILE)
+    mp.osd_message(L("default_none"), 2)
+  else
+    default_src = name
+    local f = io.open(DEFAULT_FILE, "w"); if f then f:write(name, "\n"); f:close() end
+    mp.osd_message(string.format(L("default_set"), name), 2)
+  end
 end
 
 local ov = mp.create_osd_overlay("ass-events")
@@ -175,7 +198,9 @@ local function scan_sources()
   for _, s in ipairs(list) do
     if not s.audio then s.audio = by_card[s.name] end
   end
-  table.sort(list, function(a, b) -- la Cam Link primero
+  table.sort(list, function(a, b) -- la predeterminada primero, luego la Cam Link
+    local da, db = a.name == default_src, b.name == default_src
+    if da ~= db then return da end
     local ca, cb = a.name:find("Cam Link") ~= nil, b.name:find("Cam Link") ~= nil
     if ca ~= cb then return ca end
     return a.dev < b.dev
@@ -289,7 +314,10 @@ local function start_audio(s)
   if not s.audio then return end
   run({ "mkdir", "-p", VIEW_DIR })
   mp.command_native_async({ name = "subprocess", playback_only = false, detach = true, args = {
-    "sh", "-c", 'echo $$ > "$0"; exec "$@" 2>/dev/null', AUDIO_PIDF,
+    -- Vigila a mpv: si la ventana se cierra de cualquier forma, el loopback también. Si quedara abierto
+    -- sin la capturadora enviando audio, detendría el sonido de todo el sistema.
+    "sh", "-c", 'm=$1; shift; "$@" 2>/dev/null & p=$!; echo $p > "$0"; while kill -0 $m 2>/dev/null && kill -0 $p 2>/dev/null; do sleep 0.5; done; kill $p 2>/dev/null',
+    AUDIO_PIDF, tostring(utils.getpid()),
     "pw-loopback", "-n", AUDIO_NODE, "-l", "20", "-C", s.audio,
     "--playback-props", "node.name=" .. AUDIO_NODE .. " media.name=Capturzilla application.name=Capturzilla" } }, function() end)
   mp.add_timeout(0.5, apply_volume) -- cuando PipeWire ya creó el nodo
@@ -459,7 +487,7 @@ local function text(x, y, an, size, color, s, font)
 end
 
 -- Ventana "Acerca de" (mismo contenido que el de BT Device Battery Info).
-local VERSION = "2.1.0"
+local VERSION = "2.2.0"
 local SOCIAL = {
   { name = "Instagram", icon = "\u{f16d}", url = "https://www.instagram.com/borissdk/" },
   { name = "Twitch", icon = "\u{f1e8}", url = "https://www.twitch.tv/borizillaTV" },
@@ -606,7 +634,7 @@ local function menu_rows()
   dd("src", L("source"), cur and src_label(cur) or L("no_source"))
   if open_dd == "src" then
     if #sources == 0 then rows[#rows + 1] = { kind = "info", label = L("none_connected") } end
-    for i, src in ipairs(sources) do rows[#rows + 1] = { kind = "opt", which = "src", i = i, label = src_label(src), on = i == src_current } end
+    for i, src in ipairs(sources) do rows[#rows + 1] = { kind = "opt", which = "src", i = i, label = src_label(src), on = i == src_current, star = src.name } end
   end
   dd("q", L("quality"), preset_name(current))
   if open_dd == "q" then
@@ -743,6 +771,12 @@ render = function()
           lx = lx + fw + math.floor(12 * s)
         end
         out[#out + 1] = text(lx, cy2, 4, math.floor(20 * s), r.on and "FFFFFF" or "AEB4C0", r.label)
+        if r.star then
+          local def = r.star == default_src
+          out[#out + 1] = text(x2, cy2, 6, math.floor(21 * s), def and CYAN or "9AA3B2", def and "\u{f005}" or "\u{f006}", ICON_FONT)
+          local sw2 = math.floor(60 * s) -- va antes que la fila para que el clic en la estrella no cambie de fuente
+          zones.items[#zones.items + 1] = { x = mx + iw - sw2, y = iy, w = sw2, h = ih, row = { kind = "star", name = r.star } }
+        end
       elseif r.kind == "rescan" then
         out[#out + 1] = text(x1, cy2, 4, math.floor(23 * s), CYAN, "\u{f021}", ICON_FONT)
         out[#out + 1] = text(tx, cy2, 4, fsz, "FFFFFF", r.label)
@@ -821,6 +855,9 @@ local function pick(row)
       set_lang(LANGS[row.i])
     end
     open_dd = nil
+    show(); return
+  elseif row.kind == "star" then
+    toggle_default(row.name)
     show(); return
   elseif row.kind == "rescan" then
     if rec then mp.osd_message(L("stop_first"), 2); return end

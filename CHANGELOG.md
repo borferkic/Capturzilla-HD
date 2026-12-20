@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0 — 2026-12-20
+
+### English
+
+- Default source: click the star next to a device in the gear menu's Source list and it opens first every time. Click it again to remove it.
+- Fixed: if the app closed unexpectedly, its audio loopback could stay open and stop the sound of the whole system. It now closes with the window.
+
+### Español
+
+- Fuente predeterminada: haz clic en la estrella de un dispositivo en la lista Fuente del engrane y se abrirá primero siempre. Otro clic la quita.
+- Corregido: si la app se cerraba de golpe, su loopback de audio podía quedar abierto y detener el sonido de todo el sistema. Ahora se cierra con la ventana.
+
 ## 2.1.0 — 2026-11-22
 
 ### English

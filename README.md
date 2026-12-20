@@ -17,7 +17,7 @@
 
 **A minimal, low-latency viewer for your capture card or webcam on Omarchy: watch it live, control the volume, take screenshots and record, without OBS.**
 
-Latest release: `2.1.0`.
+Latest release: `2.2.0`.
 
 <div align="center">
   <img alt="Capturzilla HD with the bottom bar" src="docs/images/main.png" width="640" />
@@ -37,7 +37,7 @@ Latest release: `2.1.0`.
   - Status with the current source and quality. Long device names are shortened with "…".
   - Gear, About and Quit buttons on the right. Quit asks for confirmation first.
 - **Gear menu**
-  - **Source**: every video device connected, each one with its best mode. The Cam Link always comes first.
+  - **Source**: every video device connected, each one with its best mode. The star marks the default one, which opens first every time; without a default, the Cam Link comes first.
   - **Quality**: the original mode (for example `1080p · 60 fps (Original)`), 1080p 30 fps, 720p 60 fps and 720p 30 fps. It only changes the preview, never the recording.
   - **Language**: Español, English, Русский and Українська, with flags. The choice is remembered.
   - **Search for sources again**.
@@ -126,7 +126,7 @@ If you like Capturzilla HD and find it useful, you can support its development t
 
 **Un visor mínimo y de baja latencia para tu capturadora o cámara web en Omarchy: mírala en vivo, controla el volumen, saca capturas y graba, sin OBS.**
 
-Última versión: `2.1.0`.
+Última versión: `2.2.0`.
 
 ### Funcionalidades
 
@@ -140,7 +140,7 @@ If you like Capturzilla HD and find it useful, you can support its development t
   - Estado con la fuente y la calidad actuales. Los nombres de dispositivo largos se acortan con "…".
   - Botones de engrane, Acerca de y Salir a la derecha. Salir pide confirmación antes de cerrar.
 - **Menú del engrane**
-  - **Fuente**: todos los dispositivos de video conectados, cada uno con su mejor modo. La Cam Link siempre sale primero.
+  - **Fuente**: todos los dispositivos de video conectados, cada uno con su mejor modo. La estrella marca la predeterminada, que se abre primero siempre; si no hay ninguna, la Cam Link sale primero.
   - **Calidad**: el modo original (por ejemplo `1080p · 60 fps (Original)`), 1080p 30 fps, 720p 60 fps y 720p 30 fps. Solo cambia la vista, nunca la grabación.
   - **Idioma**: Español, English, Русский y Українська, con banderas. La elección se recuerda.
   - **Buscar fuentes otra vez**.
